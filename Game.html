@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>CR Engine V3 - Vista Corregida</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Titan+One&display=swap');
+body { margin: 0; overflow: hidden; background: #1a1a1a; font-family: 'Titan One', sans-serif; user-select: none; touch-action: none; }
+#game { position: relative; width: 100vw; height: 100vh; max-width: 500px; margin: 0 auto; background: repeating-linear-gradient(45deg, #6aa84f 0, #6aa84f 20px, #5e9646 20px, #5e9646 40px); box-shadow: 0 0 50px rgba(0,0,0,0.8); overflow: hidden; }
+.river { position: absolute; top: 50%; left: 0; width: 100%; height: 40px; background: #4fc3f7; border-top: 4px solid #8bc34a; border-bottom: 4px solid #8bc34a; transform: translateY(-50%); box-shadow: inset 0 0 20px rgba(0,0,0,0.2); z-index: 1; }
+.bridge { position: absolute; top: 50%; width: 50px; height: 56px; background: #795548; transform: translateY(-50%); z-index: 2; border: 2px solid #3e2723; box-shadow: 2px 2px 5px rgba(0,0,0,0.3); background-image: linear-gradient(90deg, transparent 50%, rgba(0,0,0,0.1) 50%); background-size: 10px 100%; }
+.bridge.left { left: 18%; } .bridge.right { right: 18%; }
+.entity { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 10; transition: z-index 0s; pointer-events: none; will-change: top, left; }
+.sprite { width: 40px; height: 40px; background-size: cover; position: relative; filter: drop-shadow(0 4px 2px rgba(0,0,0,0.4)); font-size: 30px; text-align: center; line-height: 40px; transition: transform 0.1s; }
+.team-blue .sprite { text-shadow: 0 0 2px #00f; } .team-red .sprite { text-shadow: 0 0 2px #f00; transform: scaleX(-1); }
+.hp-bar-bg { width: 40px; height: 6px; background: #333; border-radius: 3px; position: absolute; top: -15px; border: 1px solid #000; overflow: hidden; }
+.hp-bar-fill { height: 100%; width: 100%; background: #4caf50; transition: width 0.1s linear, background 0.2s; }
+.tower .sprite { font-size: 50px; width: 60px; height: 60px; line-height: 60px; }
+.king .sprite { font-size: 70px; width: 80px; height: 80px; line-height: 80px; }
+.projectile { position: absolute; width: 12px; height: 12px; background: orange; border-radius: 50%; z-index: 100; pointer-events: none; border: 1px solid #fff; box-shadow: 0 0 5px orange; transition: transform 0.05s linear; }
+.projectile.arrow { background: white; width: 4px; height: 12px; border-radius: 2px; box-shadow: none; border: 1px solid #333; }
+#ui { position: absolute; bottom: 0; width: 100%; height: 150px; background: linear-gradient(to bottom, #4a4a4a, #2b2b2b); z-index: 1000; display: flex; flex-direction: column; border-top: 4px solid #1a1a1a; padding-bottom: 10px; box-shadow: 0 -5px 20px rgba(0,0,0,0.5); }
+#elixir-container { width: 90%; height: 20px; margin: 8px auto; background: #111; border-radius: 12px; border: 2px solid #555; position: relative; overflow: hidden; }
+#elixir-fill { height: 100%; background: linear-gradient(180deg, #d066e2, #9c27b0); width: 0%; transition: width 0.5s linear; box-shadow: inset 0 2px 5px rgba(255,255,255,0.3); }
+#elixir-number { position: absolute; right: 10px; top: 0; color: white; font-size: 14px; line-height: 20px; text-shadow: 0 1px 2px black; font-weight: bold; }
+#hand { flex: 1; display: flex; justify-content: center; gap: 8px; align-items: center; padding: 0 10px; }
+.card { width: 70px; height: 90px; background: #704528; border: 3px solid #3e2723; border-radius: 6px; position: relative; cursor: pointer; transition: transform 0.1s, filter 0.2s; box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 4px 0 #281813; overflow: hidden; }
+.card.active { transform: translateY(-15px) scale(1.1); border-color: #ffd700; box-shadow: 0 0 15px #ffd700; }
+.card.disabled { filter: grayscale(1) brightness(0.6); pointer-events: none; }
+.card-icon { width: 100%; height: 70%; background: #333; display: flex; justify-content: center; align-items: center; font-size: 40px; }
+.card-cost { position: absolute; top: -5px; left: -5px; width: 22px; height: 22px; background: #9c27b0; border: 2px solid #fff; border-radius: 50%; color: white; font-size: 12px; text-align: center; line-height: 22px; font-weight: bold; box-shadow: 0 2px 2px rgba(0,0,0,0.5); z-index: 2; }
+.card-name { font-size: 8px; color: white; text-align: center; width: 100%; position: absolute; bottom: 4px; text-transform: uppercase; text-shadow: 0 1px 1px black; }
+.dmg-popup { position: absolute; color: white; font-weight: bold; font-size: 18px; text-shadow: 1px 1px 0 #000, -1px -1px 0 #000; animation: floatUp 0.8s ease-out forwards; pointer-events: none; z-index: 200; }
+@keyframes floatUp { 0% { transform: translateY(0) scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(1.2); opacity: 0; } }
+.shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+@keyframes shake { 10%, 90% { transform: translate3d(-1px, 0, 0); } 20%, 80% { transform: translate3d(2px, 0, 0); } 30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 40%, 60% { transform: translate3d(4px, 0, 0); } }
+#end-screen { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; display: none; flex-direction: column; justify-content: center; align-items: center; color: white; }
+#end-screen h1 { font-size: 50px; margin-bottom: 20px; text-shadow: 0 5px 0 #000; }
+#end-screen button { padding: 15px 40px; font-size: 24px; background: #2196f3; color: white; border: none; border-radius: 8px; font-family: 'Titan One'; box-shadow: 0 6px 0 #1565c0; cursor: pointer; }
+#end-screen button:active { transform: translateY(6px); box-shadow: none; }
+</style>
+</head>
+<body>
+<div id="game">
+    <div class="river"></div>
+    <div class="bridge left"></div>
+    <div class="bridge right"></div>
+    <div id="entities-layer"></div>
+    <div id="projectiles-layer"></div>
+    <div id="ui">
+        <div id="elixir-container">
+            <div id="elixir-fill"></div>
+            <div id="elixir-number">5</div>
+        </div>
+        <div id="hand"></div>
+    </div>
+    <div id="end-screen">
+        <h1 id="end-msg"></h1>
+        <button onclick="location.reload()">Jugar de nuevo</button>
+    </div>
+</div>
+<script>
+const CONFIG = {
+    W: 480, H: 800, FPS: 60,
+    ELIXIR_MAX: 10, ELIXIR_RATE: 0.35,
+    BRIDGE_Y: 50, BRIDGE_LEFT: 18, BRIDGE_RIGHT: 82,
+    TOWER_RANGE: 150
+};
+const CARDS = [
+    { id: 'knight', name: 'Caballero', cost: 3, hp: 800, dmg: 100, spd: 4, range: 40, hitSpd: 1.1, icon: '⚔️', type: 'ground', count: 1 },
+    { id: 'archer', name: 'Arqueras', cost: 3, hp: 250, dmg: 60, spd: 5, range: 130, hitSpd: 1.0, icon: '🏹', type: 'ground', count: 2, proj: 'arrow' },
+    { id: 'giant', name: 'Gigante', cost: 5, hp: 2500, dmg: 150, spd: 2, range: 40, hitSpd: 1.5, icon: '🦍', type: 'building', count: 1 },
+    { id: 'skarmy', name: 'Ejército', cost: 3, hp: 60, dmg: 40, spd: 7, range: 30, hitSpd: 0.8, icon: '💀', type: 'ground', count: 5 },
+    { id: 'mini', name: 'PEKKA', cost: 4, hp: 700, dmg: 350, spd: 5, range: 40, hitSpd: 1.6, icon: '🤖', type: 'ground', count: 1 },
+    { id: 'rider', name: 'Hog Rider', cost: 4, hp: 2000, dmg: 170, spd: 5, range: 40, hitSpd: 1.5, icon: '🐷', type: 'building', count: 1 },
+    {id: 'mage', name: 'Mago', cost: 4, hp: 500, dmg: 80, spd: 4, range: 120, hitSpd: 1.2, icon: '🧙‍♂️', type: 'ground', count: 1, proj: 'ball' },
+    {id: 'valkyrie', name: 'Valquiria', cost: 4, hp: 1000, dmg: 120, spd: 4, range: 50, hitSpd: 1.4, icon: '🪓', type: 'ground', count: 1 },
+    {id: 'bomb', name: 'Globo Bombástico', cost: 5, hp: 1200, dmg: 200, spd: 3, range: 30, hitSpd: 2.0, icon: '💣', type: 'building', count: 1  },
+    {id: 'spear', name: 'duendes con lanza Lanzas', cost: 1, hp: 300, dmg: 1000, spd: 1000, range: 100, hitSpd: 1.0, icon: '🗡️', type: 'ground', count: 3, proj: 'arrow' }
+];
+let state = {
+    elixir: 5, entities: [], projectiles: [], lastTime: 0, 
+    selected: null, gameOver: false, team: 'blue', enemyElixir: 5
+};
+const $ = id => document.getElementById(id);
+const gameEl = $('game');
+const entityLayer = $('entities-layer');
+const projLayer = $('projectiles-layer');
+
+class Entity {
+    constructor(team, type, x, y, stats) {
+        this.uid = Math.random().toString(36).substr(2,9);
+        this.team = team;
+        this.type = type;
+        this.x = x; 
+        this.y = y;
+        this.hp = stats.hp; 
+        this.maxHp = stats.hp;
+        this.dmg = stats.dmg; 
+        this.range = stats.range;
+        this.hitSpd = stats.hitSpd; 
+        this.spd = stats.spd;
+        this.targetPref = stats.type || 'any';
+        this.projType = stats.proj || null;
+        this.lastAtk = 0;
+        this.dead = false;
+        this.target = null;
+        
+        this.el = document.createElement('div');
+        this.el.className = `entity team-${team} ${type}`;
+        this.el.innerHTML = `
+            <div class="hp-bar-bg"><div class="hp-bar-fill"></div></div>
+            <div class="sprite">${stats.icon || ''}</div>
+        `;
+        entityLayer.appendChild(this.el);
+        this.updateView();
+    }
+    update(dt) {
+        if(this.dead) return;
+        if(this.y < 55 && this.y > 45 && Math.abs(this.x - CONFIG.BRIDGE_LEFT) > 10 && Math.abs(this.x - CONFIG.BRIDGE_RIGHT) > 10 && this.type !== 'tower' && this.type !== 'king') {
+            const targetBridge = this.x < 50 ? CONFIG.BRIDGE_LEFT : CONFIG.BRIDGE_RIGHT;
+            const dx = targetBridge - this.x;
+            this.x += (dx > 0 ? 1 : -1) * this.spd * dt * 0.1;
+        }
+        let target = this.findTarget();
+        if(target && this.dist(target) <= this.range) {
+            this.lastAtk -= dt;
+            if(this.lastAtk <= 0) {
+                this.attack(target);
+                this.lastAtk = this.hitSpd;
+                this.animateAttack();
+            }
+        } else if (target && this.spd > 0) {
+            let angle = Math.atan2(target.y - this.y, target.x - this.x);
+            if(this.type !== 'tower' && this.type !== 'king') {
+                 if(this.y > 45 && this.y < 55) {
+                    const bridgeX = Math.abs(this.x - CONFIG.BRIDGE_LEFT) < Math.abs(this.x - CONFIG.BRIDGE_RIGHT) ? CONFIG.BRIDGE_LEFT : CONFIG.BRIDGE_RIGHT;
+                    if(Math.abs(this.x - bridgeX) > 5) angle = Math.atan2(50 - this.y, bridgeX - this.x);
+                }
+                this.x += Math.cos(angle) * this.spd * dt * 5; 
+                this.y += Math.sin(angle) * this.spd * dt * 5;
+            }
+        }
+        this.updateView();
+    }
+    attack(target) {
+        if(this.projType) {
+            spawnProjectile(this, target, this.dmg, this.projType);
+        } else {
+            target.takeDamage(this.dmg);
+        }
+    }
+    takeDamage(amt) {
+        this.hp -= amt;
+        spawnDmgText(this.x, this.y, amt);
+        this.el.querySelector('.hp-bar-fill').style.width = (this.hp/this.maxHp)*100 + '%';
+        if(this.type === 'tower' || this.type === 'king') {
+            gameEl.classList.add('shake');
+            setTimeout(()=>gameEl.classList.remove('shake'), 200);
+        }
+        if(this.hp <= 0) {
+            this.dead = true;
+            this.el.style.transform = `translate(-50%, -50%) scale(0)`;
+            setTimeout(()=>this.el.remove(), 200);
+            if(this.type === 'king') endGame(this.team === 'red');
+        }
+    }
+    animateAttack() {
+        const sprite = this.el.querySelector('.sprite');
+        sprite.style.transform = `scale(1.2) ${this.team==='red'?'scaleX(-1)':''}`;
+        setTimeout(()=>sprite.style.transform = `scale(1) ${this.team==='red'?'scaleX(-1)':''}`, 100);
+    }
+    findTarget() {
+        let nearest = null;
+        let minD = Infinity;
+        for(let e of state.entities) {
+            if(e.team === this.team || e.dead) continue;
+            if(this.targetPref === 'building' && e.type !== 'tower' && e.type !== 'king') continue;
+            let d = this.dist(e);
+            if(d < minD) { minD = d; nearest = e; }
+        }
+        return nearest;
+    }
+    dist(e) { 
+        return Math.sqrt(((this.x-e.x)**2) + ((this.y-e.y)*1.5)**2) * 5; 
+    }
+    updateView() {
+        this.el.style.left = this.x + '%';
+        this.el.style.top = this.y + '%';
+        this.el.style.zIndex = Math.floor(this.y);
+    }
+}
+class Projectile {
+    constructor(start, end, dmg, type) {
+        this.x = start.x; this.y = start.y;
+        this.tx = end.x; this.ty = end.y;
+        this.dmg = dmg; this.target = end;
+        this.el = document.createElement('div');
+        this.el.className = `projectile ${type}`;
+        this.speed = 40;
+        projLayer.appendChild(this.el);
+    }
+    update(dt) {
+        const dx = this.tx - this.x;
+        const dy = this.ty - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        if(dist < 1) {
+            if(!this.target.dead) this.target.takeDamage(this.dmg);
+            this.el.remove();
+            return false;
+        }
+        const move = this.speed * dt;
+        this.x += (dx/dist) * move;
+        this.y += (dy/dist) * move;
+        this.el.style.left = this.x + '%';
+        this.el.style.top = this.y + '%';
+        if(this.el.classList.contains('arrow')) {
+            const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+            this.el.style.transform = `rotate(${angle+90}deg)`;
+        }
+        return true;
+    }
+}
+function spawnProjectile(src, tgt, dmg, type) {
+    state.projectiles.push(new Projectile(src, tgt, dmg, type));
+}
+function spawnDmgText(x, y, amt) {
+    const el = document.createElement('div');
+    el.className = 'dmg-popup';
+    el.innerText = amt;
+    el.style.left = x + '%';
+    el.style.top = (y - 5) + '%';
+    gameEl.appendChild(el);
+    setTimeout(()=>el.remove(), 800);
+}
+function init() {
+    // Enemigos (Arriba)
+    state.entities.push(new Entity('red', 'king', 50, 10, {hp: 5000, dmg: 95, range: 150, hitSpd: 1, icon: '👑', proj: 'ball'}));
+    state.entities.push(new Entity('red', 'tower', 20, 20, {hp: 2500, dmg: 80, range: 130, hitSpd: 0.8, icon: '🛡️', proj: 'arrow'}));
+    state.entities.push(new Entity('red', 'tower', 80, 20, {hp: 2500, dmg: 80, range: 130, hitSpd: 0.8, icon: '🛡️', proj: 'arrow'}));
+    
+    // Jugador (Abajo) - Ajustado a posiciones 65% y 75% para que se vea sobre la UI
+    state.entities.push(new Entity('blue', 'king', 50, 75, {hp: 5000, dmg: 95, range: 150, hitSpd: 1, icon: '👑', proj: 'ball'}));
+    state.entities.push(new Entity('blue', 'tower', 20, 65, {hp: 2500, dmg: 80, range: 130, hitSpd: 0.8, icon: '🛡️', proj: 'arrow'}));
+    state.entities.push(new Entity('blue', 'tower', 80, 65, {hp: 2500, dmg: 80, range: 130, hitSpd: 0.8, icon: '🛡️', proj: 'arrow'}));
+    
+    renderHand();
+    requestAnimationFrame(loop);
+}
+function renderHand() {
+    const h = $('hand');
+    h.innerHTML = '';
+    CARDS.forEach((c, i) => {
+        const d = document.createElement('div');
+        d.className = 'card';
+        d.innerHTML = `<div class="card-cost">${c.cost}</div><div class="card-icon">${c.icon}</div><div class="card-name">${c.name}</div>`;
+        d.onclick = () => selectCard(c, d);
+        h.appendChild(d);
+    });
+}
+function selectCard(card, el) {
+    if(state.elixir < card.cost) return;
+    if(state.selected) document.querySelector('.card.active').classList.remove('active');
+    state.selected = card;
+    el.classList.add('active');
+}
+gameEl.addEventListener('pointerdown', (e) => {
+    if(!state.selected || state.gameOver) return;
+    const rect = gameEl.getBoundingClientRect();
+    const x = ((e.clientX - rect.left)/rect.width)*100;
+    const y = ((e.clientY - rect.top)/rect.height)*100;
+    
+    // Zona válida de spawn
+    if(y < 55) return; 
+    
+    spawnTroops('blue', state.selected, x, y);
+    state.elixir -= state.selected.cost;
+    state.selected = null;
+    document.querySelector('.card.active').classList.remove('active');
+});
+function spawnTroops(team, card, x, y) {
+    for(let i=0; i<card.count; i++) {
+        let ox = x + (Math.random()*4-2);
+        let oy = y + (Math.random()*4-2);
+        state.entities.push(new Entity(team, card.id, ox, oy, card));
+    }
+}
+function loop(t) {
+    if(state.gameOver) return;
+    const dt = (t - state.lastTime)/1000;
+    state.lastTime = t;
+    if(state.elixir < CONFIG.ELIXIR_MAX) state.elixir += CONFIG.ELIXIR_RATE * dt;
+    if(state.enemyElixir < CONFIG.ELIXIR_MAX) state.enemyElixir += CONFIG.ELIXIR_RATE * dt;
+    $('elixir-fill').style.width = (state.elixir/CONFIG.ELIXIR_MAX)*100 + '%';
+    $('elixir-number').innerText = Math.floor(state.elixir);
+    document.querySelectorAll('.card').forEach((c, i) => {
+        if(CARDS[i].cost > state.elixir) c.classList.add('disabled');
+        else c.classList.remove('disabled');
+    });
+    state.entities = state.entities.filter(e => !e.dead);
+    state.entities.forEach(e => e.update(dt));
+    state.projectiles = state.projectiles.filter(p => p.update(dt));
+    state.entities.sort((a,b) => a.y - b.y);
+    enemyAI();
+    requestAnimationFrame(loop);
+}
+function enemyAI() {
+    if(Math.random() < 0.015 && state.enemyElixir > 4) {
+        const c = CARDS[Math.floor(Math.random()*CARDS.length)];
+        if(state.enemyElixir >= c.cost) {
+            spawnTroops('red', c, Math.random()>0.5?25:75, 20);
+            state.enemyElixir -= c.cost;
+        }
+    }
+}
+function endGame(win) {
+    state.gameOver = true;
+    $('end-screen').style.display = 'flex';
+    $('end-msg').innerText = win ? '¡VICTORIA!' : 'DERROTA';
+    $('end-msg').style.color = win ? '#4caf50' : '#f44336';
+}
+init();
+</script>
+</body>
+</html>
